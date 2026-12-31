@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="description" content="Turn an album cover into an animated 50-zone light strip in your browser. Explore four examples or use your own artwork.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>AlbumGlow · Cover to colour</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23101017'/%3E%3Cpath stroke='%23ff7255' stroke-width='4' stroke-linecap='round' d='M6 14v5m6-11v16m7-13v12m7-9v4'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+<script defer src="engine.js"></script><script defer src="covers.js"></script><script defer src="app.js"></script>
+</head>
+<body>
+<svg width="0" height="0" class="symbols" aria-hidden="true"><defs>
+<symbol id="up" viewBox="0 0 24 24"><path d="M12 16V3m-5 5 5-5 5 5M4 14v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5"/></symbol>
+<symbol id="save" viewBox="0 0 24 24"><path d="M12 3v13m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></symbol>
+<symbol id="next" viewBox="0 0 24 24"><path fill="currentColor" d="M5 5v14l10-7z"/><path d="M18 5v14"/></symbol>
+<symbol id="stop" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="4"/></symbol>
+<symbol id="play" viewBox="0 0 24 24"><path d="M6 4v16l13-8z" fill="currentColor"/></symbol>
+<symbol id="info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.5"/></symbol>
+<symbol id="reset" viewBox="0 0 24 24"><path d="M4 4v6h6M4.5 9.5A8 8 0 1 1 5 17"/></symbol>
+</defs></svg>
+<header>
+  <div class="brand"><div aria-hidden="true" class="logo"><i></i><i></i><i></i><i></i><i></i></div>AlbumGlow</div>
+  <nav><button id="about"><svg><use href="#info"/></svg>How it works</button>
+  <button class="upload" id="upload"><svg><use href="#up"/></svg>Choose cover</button></nav>
+  <input hidden type="file" id="file" accept="image/png,image/jpeg,image/webp">
+</header>
+<main>
+<noscript>AlbumGlow needs JavaScript to draw the artwork and strip.</noscript>
+<section class="record" aria-label="Album artwork">
+  <div class="deck"><div class="vinyl" aria-hidden="true"></div><canvas width="720" height="720" id="cover" role="img" aria-label="Sample album cover"></canvas></div>
+  <div class="side">
+    <div class="caption" id="number">Sample cover</div>
+    <h1 id="title" aria-live="polite">Afterlight</h1>
+    <p id="artist">Sol Moreno</p>
+    <div class="transport">
+      <button id="prev" aria-label="Previous cover" title="Previous cover"><svg><use href="#next"/></svg></button>
+      <button id="pause" aria-label="Pause animation" title="Pause animation"><svg><use href="#stop"/></svg></button>
+      <button id="forward" aria-label="Next cover" title="Next cover"><svg><use href="#next"/></svg></button>
+      <div class="samples" id="samples" aria-label="Pick an example"></div>
+    </div>
+    <div id="palette" aria-label="Palette proportions. Select a swatch to copy its colour."></div>
+  </div>
+</section>
+<section class="preview" aria-label="LED strip simulation">
+  <div class="line"><h2><span id="dot"></span><span id="state">Live preview</span></h2>
+    <div class="modes" aria-label="Colour arrangement"><button data-look="balanced" aria-pressed="true">Balanced</button><button data-look="classic" aria-pressed="false">Classic</button></div>
+  </div>
+  <div class="lightbox"><div id="bloom" aria-hidden="true"></div><div id="strip" tabindex="0" role="slider" aria-label="Inspect a light zone" aria-valuenow="1" aria-valuemin="1" aria-valuemax="50"></div></div>
+  <div class="caption ruler"><span>01</span><span id="zone">50 zones &nbsp; / &nbsp; 5 metres</span><span>50</span></div>
+  <div class="settings">
+    <label>Speed <output for="speed" id="rate"></output><input id="speed" type="range" min="20" max="200" step="5" value="100"></label>
+    <label>Blend <output for="blend" id="mix"></output><input id="blend" type="range" min="12" max="90" step="1" value="24"></label>
+    <label>Brightness <output for="brightness" id="level"></output><input id="brightness" type="range" min="5" max="100" step="1" value="100"></label>
+    <button id="default" title="Reset settings" aria-label="Reset settings"><svg><use href="#reset"/></svg></button>
+  </div>
+</section>
+<footer><span>Drop an image anywhere. It stays on your device.</span>
+<button id="export"><svg><use href="#save"/></svg>Save light strip</button></footer>
+</main>
+<div id="toast" role="status"></div>
+<dialog id="notes" aria-labelledby="how"><button id="close" aria-label="Close">×</button>
+<div class="caption">AlbumGlow / Browser edition</div><h2 id="how">From cover to light</h2>
+<p>Choose a sample or drop a JPG, PNG or WebP here. The app samples the artwork, groups similar colours and gives each shade a share of the strip. The percentages show the target mix. Select a swatch to copy its hex code.</p>
+<p>Fifty zones represent a five-metre strip. Slow waves change how much space each colour occupies in each zone. Balanced arranges shades to soften clashes. Classic uses the original order. Some covers look the same in both.</p>
+<p>Pause the animation and move over the strip to inspect a zone. Use the arrow keys while the strip has focus. Save a PNG of the current colours to keep the result.</p>
+<p>This silent simulation runs locally. It doesn’t access Spotify, a microphone or a physical light strip.</p></dialog>
+</body></html>
