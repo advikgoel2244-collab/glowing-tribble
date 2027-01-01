@@ -14,4 +14,4 @@ The first time I saw the strip move in the 3D room, the colours just slid from l
 
 Once the motion felt right, I wanted to see how the same colours would look around the ceiling and under a floating bed. I added a way to remember the layout and checked that the bed was still selected after a refresh.
 
-I chose the idea, built the Tinkercad circuits, tested the Windows preview and directed the colour changes. I used Codex for research, implementation, testing and help writing this account. The dates describe the project's history. Hackatime measures coding time separately.
+I chose the idea, built the Tinkercad circuits, tested the Windows preview and directed the colour changes. I used Codex for research, implementation, testing and help writing this account. The dates describe the project's history. Only eligible coding time recorded by Hackatime counts towards the four-hour goal.
