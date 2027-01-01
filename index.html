@@ -5,15 +5,22 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="dark">
 <meta name="description" content="Try album colours on a 50-zone light strip and compare five layouts in a 3D bedroom. Your artwork stays in your browser.">
+<meta name="theme-color" content="#0d0d13">
+<meta property="og:title" content="AlbumGlow · What would your favourite album look like in your room?">
+<meta property="og:description" content="Turn a cover into 50 animated lights. Compare five layouts in a virtual bedroom, from the ceiling to under the bed.">
+<meta property="og:image" content="https://advikgoel2244-collab.github.io/glowing-tribble/room-preview.png">
+<meta property="og:image:alt" content="AlbumGlow with a sunset album cover and a glowing bedroom ceiling">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
 <title>AlbumGlow · Cover to colour</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23101017'/%3E%3Cpath stroke='%23ff7255' stroke-width='4' stroke-linecap='round' d='M6 14v5m6-11v16m7-13v12m7-9v4'/%3E%3C/svg%3E">
 <!-- Keep the strip player and room renderer on the same cached release. -->
-<link rel="stylesheet" href="style.css?v=2b24258">
-<script defer src="engine.js?v=2b24258"></script>
-<script defer src="covers.js?v=2b24258"></script>
-<script defer src="app.js?v=2b24258"></script>
-<script defer src="room.js?v=2b24258"></script>
+<link rel="stylesheet" href="style.css?v=room-3">
+<script defer src="engine.js?v=room-3"></script>
+<script defer src="covers.js?v=room-3"></script>
+<script defer src="app.js?v=room-3"></script>
+<script defer src="room.js?v=room-3"></script>
 </head>
 <body>
 <svg width="0" height="0" class="symbols" aria-hidden="true"><defs>
@@ -24,10 +31,12 @@
 <symbol id="play" viewBox="0 0 24 24"><path d="M6 4v16l13-8z" fill="currentColor"/></symbol>
 <symbol id="info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.5"/></symbol>
 <symbol id="reset" viewBox="0 0 24 24"><path d="M4 4v6h6M4.5 9.5A8 8 0 1 1 5 17"/></symbol>
+<symbol id="moon" viewBox="0 0 24 24"><path d="M20.7 14.2A9 9 0 0 1 9.8 3.3 9 9 0 1 0 20.7 14.2Z"/></symbol>
+<symbol id="link" viewBox="0 0 24 24"><path d="m9 15 6-6m-4-2 2-2a4.3 4.3 0 0 1 6 6l-2 2m-4 4-2 2a4.3 4.3 0 0 1-6-6l2-2"/></symbol>
 </defs></svg>
 <header>
   <div class="brand"><div aria-hidden="true" class="logo"><i></i><i></i><i></i><i></i><i></i></div>AlbumGlow</div>
-  <nav><button id="about"><svg><use href="#info"/></svg>How it works</button>
+  <nav><button id="about" aria-label="How it works"><svg><use href="#info"/></svg>How it works</button>
   <button class="upload" id="upload"><svg><use href="#up"/></svg>Choose cover</button></nav>
   <input hidden type="file" id="file" accept="image/png,image/jpeg,image/webp">
 </header>
@@ -69,7 +78,15 @@
   </div>
   <div hidden id="roomView">
     <p id="layoutNote" role="status"></p>
-    <div id="scene"></div>
+    <div class="stage">
+      <div id="scene" title="Drag sideways to rotate"></div>
+      <button id="night" aria-pressed="true" title="Dim the room lights"><svg><use href="#moon"/></svg>Night</button>
+    </div>
+    <div class="roomCovers">
+      <button id="roomPrev" aria-label="Previous cover in room"><svg><use href="#next"/></svg></button>
+      <span id="roomTitle"></span>
+      <button id="roomNext" aria-label="Next cover in room"><svg><use href="#next"/></svg></button>
+    </div>
     <div class="roomControls" id="roomControls" hidden><button id="roomPlay">Play</button>
       <label id="angleLabel">View angle <input id="angle" type="range" min="0" max="65" value="32"></label>
     </div>
@@ -83,8 +100,17 @@
   </div>
 </section>
 <footer><span>Drop an image anywhere. It stays on your device.</span>
-<button id="export"><svg><use href="#save"/></svg>Save light strip</button></footer>
+<div class="actions">
+  <button id="copyRoom" hidden title="Copy a link to this sample and its lighting settings"><svg><use href="#link"/></svg>Copy link</button>
+  <button id="saveRoom" hidden><svg><use href="#save"/></svg>Save room</button>
+  <button id="export"><svg><use href="#save"/></svg>Save light strip</button>
+</div></footer>
 </main>
+<dialog id="manualLink" aria-labelledby="linkTitle">
+  <h2 id="linkTitle">Copy room link</h2>
+  <input type="text" readonly aria-label="Room link" id="roomURL">
+  <button id="closeLink">Done</button>
+</dialog>
 <div id="toast" role="status"></div>
 <dialog id="notes" aria-labelledby="how"><button id="close" aria-label="Close">×</button>
 <div class="caption">AlbumGlow / Browser edition</div><h2 id="how">From cover to light</h2>
@@ -92,5 +118,8 @@
 <p><strong>Classic</strong> uses the extracted palette. <strong>Balanced</strong> can rearrange it and adjust the proportions. Try both with Afterlight.</p>
 <p>Pause and tap a zone to read its colour. With the strip focused, use the arrow keys to move. <strong>Save light strip</strong> exports all 50 zones as a PNG.</p>
 <p>Open <strong>3D Room</strong> to compare placements. Four layouts use 5 metres each. Full ceiling repeats the pattern around 18 metres.</p>
-<p>This silent preview keeps your image on this device. It works without Spotify, a microphone or a physical strip.</p></dialog>
+<p>Drag the room sideways to rotate it. Toggle <strong>Night</strong> to compare the glow with the room lights on or off. <strong>Save room</strong> includes the artwork in a PNG. <strong>Copy link</strong> shares settings for sample covers only.</p>
+<p>If your device asks for less motion, the preview starts paused. Press Play to animate both views.</p>
+<p>This silent preview keeps your image on this device. It works without Spotify, a microphone or a physical strip.</p>
+<p><a href="https://github.com/advikgoel2244-collab/glowing-tribble" target="_blank" rel="noopener noreferrer">View source</a> · <a href="https://github.com/advikgoel2244-collab/glowing-tribble/issues/new?template=feedback.md" target="_blank" rel="noopener noreferrer">Give feedback on GitHub</a></p></dialog>
 </body></html>

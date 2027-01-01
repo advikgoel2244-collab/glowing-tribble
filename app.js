@@ -63,8 +63,9 @@ function select(i){
   ctx.drawImage(card.image,0,0);
   $("cover").setAttribute("aria-label",card.note);
   $("number").textContent=cursor===4?"Your cover":"Sample cover   /   0"+(cursor+1)+" of 04";
-  $("title").textContent=card.title;
+  $("roomTitle").textContent=$("title").textContent=card.title;
   $("artist").textContent=card.artist;
+  $("copyRoom").hidden=cursor>=sleeves.length || $("roomView").hidden || $("saveRoom").hidden;
   Array.from($("samples").children).forEach((b,n)=>b.setAttribute("aria-pressed",String(n===cursor)));
   if(!card.palette){
     sample.drawImage(card.image,0,0,160,160);
@@ -104,6 +105,11 @@ function syncPlayback(){
 }
 document.addEventListener("visibilitychange",syncPlayback);
 function tick(now){
+  // Limit work on high refresh rate screens without slowing the animation clock.
+  if(last && now-last<1000/60-1){
+    frameRequest=requestAnimationFrame(tick);
+    return;
+  }
   const dt=last?Math.min(.5,(now-last)/1000):0;
   draw(animator.tick(colors,dt));
   last=now;
@@ -125,8 +131,8 @@ $("roomPlay").onclick=$("pause").onclick=()=>{
     else draw(animator.last);
   }
 };
-$("prev").onclick=()=>select(cursor-1);
-$("forward").onclick=()=>select(cursor+1);
+$("roomPrev").onclick=$("prev").onclick=()=>select(cursor-1);
+$("roomNext").onclick=$("forward").onclick=()=>select(cursor+1);
 document.querySelectorAll("[data-look]").forEach(btn=>{
   btn.onclick=()=>{
     if(look===btn.dataset.look)return;
@@ -196,10 +202,16 @@ $("file").onchange=e=>{openImage(e.target.files[0]);e.target.value=""};
 window.addEventListener("dragover",e=>{e.preventDefault();document.body.classList.add("drag")});
 window.addEventListener("dragleave",e=>{if(!e.relatedTarget)document.body.classList.remove("drag")});
 window.addEventListener("drop",e=>{e.preventDefault();document.body.classList.remove("drag");openImage(e.dataTransfer.files[0])});
+function downloadPNG(canvas,name){
+  const a=document.createElement("a");
+  a.href=canvas.toDataURL("image/png");
+  a.download=name;
+  a.click();
+}
 $("export").onclick=()=>{
   const canvas=document.createElement("canvas");canvas.width=1800;canvas.height=360;
   const g=canvas.getContext("2d");
   current.forEach((color,i)=>{g.fillStyle=color;g.fillRect(36*i,0,36,360)});
-  const a=document.createElement("a");a.href=canvas.toDataURL("image/png");a.download="albumglow-strip.png";a.click();
+  downloadPNG(canvas,"albumglow-strip.png");
 };
 settings();select(0);draw(animator.tick(colors,0));playback();

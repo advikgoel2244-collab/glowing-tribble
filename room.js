@@ -10,6 +10,8 @@
   const mount = $("mount");
   const stage = $("scene");
   const notice = $("roomError");
+  const night = $("night");
+  const nightOn = () => night.getAttribute("aria-pressed")==="true";
   // Storage can be unavailable when index.html is opened directly.
   const layoutKey = "albumGlowLayout";
   try {
@@ -31,15 +33,21 @@
     saveLayout();
     angle.value = angle.defaultValue;
     angle.style.removeProperty("--pos");
+    night.setAttribute("aria-pressed","true");
     room?.refresh(true);
   });
   let room, loading;
 
+  function showActions(){
+    $("saveRoom").hidden=view.hidden || !notice.hidden;
+    $("copyRoom").hidden=$("saveRoom").hidden || cursor>=sleeves.length;
+  }
   function roomStatus(text=""){
     notice.hidden=!text;
     notice.textContent=text;
-    $("roomControls").hidden=$("layoutNote").hidden=stage.hidden=!!text;
+    $("roomControls").hidden=$("layoutNote").hidden=stage.parentElement.hidden=!!text;
     $("mountLabel").hidden=view.hidden || !!text;
+    showActions();
   }
 
   function start() {
@@ -72,7 +80,8 @@
     }
     const key = new T.DirectionalLight(0xffe1d5,1.95);
     key.position.set(3,6,4);
-    scene.add(key,new T.HemisphereLight(0xd8deff,0xb090bd,1.55));
+    const fill = new T.HemisphereLight(0xd8deff,0xb090bd,1.55);
+    scene.add(key,fill);
     const wood = "#ac7054", dark = "#231f33", white = "#edeafa";
     // The back wall is five metres wide. The front and right sides are open.
     box(0,-.12,0,5.2,.24,4.22,dark);
@@ -83,13 +92,19 @@
     box(-2.56,2.91,0,.14,.045,4.02,dark);
     // Window with a midnight city skyline.
     box(-2.46,1.76,-.36,.09,1.71,2.23,dark);
-    box(-2.40,1.76,-.36,.04,1.58,2.10,"#476dcb");
+    const sky=box(-2.40,1.76,-.36,.04,1.58,2.10,"#476dcb");
+    sky.material.emissive.set("#222c68");
+    const moon=new T.Mesh(new T.CircleGeometry(.135,32),new T.MeshBasicMaterial({color:0xfff3dc}));
+    moon.position.set(-2.37,2.29,-.86);
+    moon.rotation.y=Math.PI/2;
+    scene.add(moon);
     for(let i=0;i<12;i++) {
       const height=.19+(i*7%9)*.067;
       const z=-1.31+i*.17;
       box(-2.36,1+height/2,z,.035,height,.17,"#262341");
       for(let j=0;j<height-.1;j+=.14) {
-        box(-2.33,1.06+j,z,.025,.045,.052,i%3?"#ffd6a6":"#969bf9");
+        const windowLight=box(-2.33,1.06+j,z,.025,.045,.052,i%3?"#ffd6a6":"#969bf9");
+        windowLight.material.emissive.set(i%3?"#db9353":"#6274db");
       }
     }
     box(-2.31,1.76,-.36,.055,1.65,.055,dark);
@@ -103,6 +118,7 @@
     box(1.26,.65,-1.77,1.83,1.06,.11,wood);
     box(1.26,.51,-.39,1.76,.26,2.62,white);
     box(1.26,.67,.08,1.8,.17,1.78,blanket);
+    for(const z of [.61,.67,.73])box(1.26,.758,z,1.8,.006,.021,"#839cf0");
     box(1.26,.77,-.71,1.81,.065,.25,"#b3adcf");
     for (const x of [.84,1.68]) box(x,.74,-1.32,.71,.19,.53,white).rotation.x=.12;
     // Desk and speakers.
@@ -164,9 +180,21 @@
     fade.addColorStop(1,"#ffffff00");
     g.fillStyle=fade;
     g.fillRect(0,0,128,128);
+    const washTexture=new T.CanvasTexture(wash);
+    // Feathered shadows anchor the furniture even when the room is dim.
+    function shadow(x,z,w,d){
+      const material=new T.MeshBasicMaterial({map:washTexture,color:0x080618,
+        transparent:true,depthWrite:false,opacity:.75});
+      const shade=panel(x,.049,z,w,d,material);
+      shade.rotation.x=-Math.PI/2;
+      shade.renderOrder=-1;
+    }
+    shadow(-1.14,-.42,1.45,1.1);
+    shadow(1.25,-.34,2.5,3.25);
+    shadow(-2.04,1.43,.92,.95);
     const lights=new T.InstancedMesh(cube,new T.MeshBasicMaterial(),180);
     const glow=new T.InstancedMesh(new T.PlaneGeometry(),new T.MeshBasicMaterial({
-      map:new T.CanvasTexture(wash),transparent:true,depthWrite:false,
+      map:washTexture,transparent:true,depthWrite:false,
       side:T.DoubleSide,blending:T.AdditiveBlending,forceSinglePass:true,
       clippingPlanes:[
         new T.Plane(new T.Vector3(0,-1,0),2.9),
@@ -192,6 +220,8 @@
       mesh.setMatrixAt(i,pose.matrix);
     }
     let active;
+    // Associate each spill light with nearby LEDs on the physical layout.
+    const anchors=[];
     function place(name){
       const {path,y,note}=layouts[name];
       const bed=name==="bed", desk=name==="desk", loop=name==="loop";
@@ -200,6 +230,7 @@
       platform.scale.y=bed? .12:.33;
       platform.position.y=bed? .325:.22;
       pedestal.visible=bed;
+      const points=[];
       let i=0;
       for(let side=0;side<path.length-1;side++){
         const [x0,z0]=path[side],[x1,z1]=path[side+1];
@@ -215,12 +246,13 @@
           if(loop && side===1) x-=.025;
           if(loop && side===2) z-=.025;
           if(loop && side===3) x+=.04;
+          points.push([x,z]);
           instance(lights,i,x,y,z,yaw,false,.098,desk? .025:bed? .04:.068,desk? .026:.052);
           if(bed || desk){
-            instance(glow,i,x,bed? .052:.848,z,yaw,true,bed? .66:.37,bed?1.36:.56);
+            instance(glow,i,x,bed? .052:.848,z,yaw,true,bed? .59:.39,bed?1.63:.68);
           }else{
             instance(glow,i,x,open?y:name==="low"? .14:2.76,z,yaw,false,
-              open? .38:.66,open? .45:2.65);
+              open? .38:.60,open? .45:2.93);
           }
         }
       }
@@ -229,41 +261,58 @@
         mesh.instanceMatrix.needsUpdate=true;
         mesh.computeBoundingSphere();
       }
-      glow.material.opacity=bed? .4:desk? .38:.36;
+      glow.material.opacity=bed? .44:desk? .38:.39;
       const positions=bed?[[.47,-.36],[.56,.88],[1.95,.88],[2.06,-.36]]:
         desk?[[-1.85,-1.64],[-.41,-1.64],[-.41,-1.08],[-1.85,-1.08]]:
         loop?[[0,-1.3],[1.9,0],[0,1.4],[-1.9,0]]:
         [[-1.87,-1.25],[-.62,-1.25],[.62,-1.25],[1.87,-1.25]];
       spill.forEach((lamp,k)=>{
         lamp.position.set(positions[k][0],bed? .16:desk?1.04:name==="low"? .38:2.52,positions[k][1]);
-        lamp.intensity=bed? .14:desk? .22:2.1;
-        lamp.distance=bed?1.1:desk?1.4:3.7;
+        lamp.intensity=bed? .10:desk? .17:1.65;
+        lamp.distance=bed?1.35:desk?1.6:3.7;
+        const [px,pz]=positions[k];
+        const radiusSquared=loop ? .53 : .12;
+        const weights=points.map(([x,z])=>Math.exp(-((x-px)**2+(z-pz)**2)/radiusSquared));
+        const total=weights.reduce((a,b)=>a+b,0);
+        anchors[k]=weights.map(w=>w/total);
       });
       active=name;
     }
     const tint=new T.Color();
     function updateLights(){
       if(active!==mount.value)place(mount.value);
+      key.intensity=nightOn() ? .56 : 1.95;
+      fill.intensity=nightOn() ? .52 : 1.55;
+      moon.visible=nightOn();
       spill.forEach(lamp=>lamp.color.set(0));
       const n=lights.count;
       for(let i=0;i<n;i++){
         tint.set(current[i%current.length]);
         lights.setColorAt(i,tint);
         glow.setColorAt(i,tint);
-        spill[Math.floor(i*4/n)].color.add(tint);
+        for(let k=0;k<spill.length;k++){
+          const w=anchors[k][i];
+          if(w<.0001)continue;
+          const colour=spill[k].color;
+          colour.r+=tint.r*w;
+          colour.g+=tint.g*w;
+          colour.b+=tint.b*w;
+        }
       }
       lights.instanceColor.needsUpdate=glow.instanceColor.needsUpdate=true;
-      spill.forEach(lamp=>lamp.color.multiplyScalar(4/n));
     }
-    function render(){
-      if(view.hidden || !stage.clientWidth) return;
-      const w=stage.clientWidth,h=stage.clientHeight;
+    function frameRoom(w,h){
       const a=angle.value*Math.PI/180;
       camera.position.set(10*Math.sin(a),7.6,10*Math.cos(a));
       camera.lookAt(0,1.35,0);
-      const half=Math.max(3.34,3.65*h/w);
+      const half=Math.max(3.20,3.55*h/w);
       Object.assign(camera,{left:-half*w/h,right:half*w/h,top:half,bottom:-half});
       camera.updateProjectionMatrix();
+    }
+    function render(){
+      if(view.hidden || lost || !stage.clientWidth || !stage.clientHeight) return;
+      const w=stage.clientWidth,h=stage.clientHeight;
+      frameRoom(w,h);
       if(canvas.clientWidth!==w || canvas.clientHeight!==h) renderer.setSize(w,h);
       renderer.render(scene,camera);
     }
@@ -286,7 +335,62 @@
       angle.style.setProperty("--pos",angle.value/angle.max*100+"%");
       render();
     };
+    let drag=null;
+    canvas.onpointerdown=e=>{
+      if(!e.isPrimary || e.button!==0)return;
+      canvas.setPointerCapture(e.pointerId);
+      drag={x:e.clientX,angle:Number(angle.value),id:e.pointerId};
+    };
+    canvas.onpointermove=e=>{
+      if(!drag || drag.id!==e.pointerId)return;
+      angle.value=drag.angle+(drag.x-e.clientX)*100/stage.clientWidth;
+      angle.oninput();
+    };
+    canvas.onlostpointercapture=()=>{drag=null};
+    night.onclick=()=>{
+      night.setAttribute("aria-pressed",String(!nightOn()));
+      refresh(true);
+    };
     mount.onchange=()=>refresh(true);
+    // Draw a fresh high resolution frame before the WebGL back buffer clears.
+    // Restore the live canvas even if a mobile browser runs out of memory.
+    $("saveRoom").onclick=()=>{
+      if(lost || view.hidden)return;
+      const poster=document.createElement("canvas");
+      poster.width=1600;
+      poster.height=1200;
+      const p=poster.getContext("2d");
+      const ratio=renderer.getPixelRatio();
+      try{
+        refresh(true);
+        const bg=p.createRadialGradient(800,510,90,800,510,840);
+        bg.addColorStop(0,"#343047");
+        bg.addColorStop(1,"#100f19");
+        p.fillStyle=bg;
+        p.fillRect(0,0,1600,1200);
+        renderer.setDrawingBufferSize(1600,980,1);
+        frameRoom(1600,980);
+        renderer.render(scene,camera);
+        p.drawImage(canvas,0,0);
+        p.fillStyle="#ffffff";
+        p.font="600 40px system-ui";
+        p.fillText(cards[cursor].title,80,1045);
+        p.textAlign="right";
+        p.fillStyle="#cdc9db";
+        p.font="500 30px system-ui";
+        p.fillText("AlbumGlow  /  "+mount.selectedOptions[0].text,1520,1045);
+        current.forEach((hex,i)=>{
+          p.fillStyle=hex;
+          p.fillRect(Math.round(80+i*28.8),1090,27,52);
+        });
+        downloadPNG(poster,"albumglow-"+mount.value+".png");
+      }catch{
+        message("Couldn’t save this room. Try Save light strip instead.");
+      }finally{
+        renderer.setDrawingBufferSize(stage.clientWidth,stage.clientHeight,ratio);
+        render();
+      }
+    };
     canvas.addEventListener("webglcontextlost",()=>{
       lost=true;
       roomStatus("3D graphics paused. The strip still works while the browser restores the room.");
@@ -320,6 +424,7 @@
     toggle.setAttribute("aria-expanded",String(!view.hidden));
     $("roomAction").textContent=view.hidden?"3D Room":"Hide room";
     $("mountLabel").hidden=view.hidden || !room || !notice.hidden;
+    showActions();
     if(view.hidden || loading)return;
     if(!room){
       roomStatus("Loading 3D room…");
@@ -339,4 +444,46 @@
     room?.refresh(true);
     if(matchMedia("(max-width: 1039px)").matches)view.scrollIntoView({block:"nearest"});
   };
+
+  // Only built-in sleeves can be shared by URL. Never include local image data,
+  // names, paths, or the query string from the page that opened the demo.
+  const sampleIds=["afterlight","tidal","soft-signal","orbit-04"];
+  const sliders=["speed","blend","brightness","angle"];
+  $("copyRoom").onclick=async ()=>{
+    if(!sampleIds[cursor])return;
+    const params=new URLSearchParams({room:mount.value,cover:sampleIds[cursor]});
+    if(!nightOn())params.set("night","0");
+    if(look==="classic")params.set("look","classic");
+    for(const id of sliders)if($(id).value!==$(id).defaultValue)params.set(id,$(id).value);
+    const url="https://advikgoel2244-collab.github.io/glowing-tribble/#"+params;
+    try{
+      await navigator.clipboard.writeText(url);
+      message("Room link copied");
+    }catch{
+      $("roomURL").value=url;
+      $("manualLink").showModal();
+      $("roomURL").select();
+    }
+  };
+  $("closeLink").onclick=()=>$("manualLink").close();
+  function openSharedRoom(){
+    const params=new URLSearchParams(location.hash.slice(1));
+    const sampleIndex=sampleIds.indexOf(params.get("cover"));
+    if(sampleIndex<0 || ![...mount.options].some(o=>o.value===params.get("room")))return;
+    mount.value=params.get("room");
+    for(const id of sliders){
+      const e=$(id),v=params.get(id);
+      e.value=v && /^\d+$/.test(v) && +v>=+e.min && +v<=+e.max ? v : e.defaultValue;
+    }
+    angle.style.setProperty("--pos",angle.value/angle.max*100+"%");
+    night.setAttribute("aria-pressed",String(params.get("night")!=="0"));
+    look=params.get("look")==="classic"?"classic":"balanced";
+    settings();
+    select(sampleIndex);
+    if(!paused)redrawStill();
+    if(view.hidden)toggle.click();
+    else room?.refresh(true);
+  }
+  window.addEventListener("hashchange",openSharedRoom);
+  openSharedRoom();
 })();
