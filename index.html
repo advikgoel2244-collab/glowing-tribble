@@ -4,12 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="dark">
-<meta name="description" content="Turn an album cover into an animated 50-zone light strip in your browser. Explore four examples or use your own artwork.">
+<meta name="description" content="Try album colours on a 50-zone light strip and compare five layouts in a 3D bedroom. Your artwork stays in your browser.">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
 <title>AlbumGlow · Cover to colour</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23101017'/%3E%3Cpath stroke='%23ff7255' stroke-width='4' stroke-linecap='round' d='M6 14v5m6-11v16m7-13v12m7-9v4'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="style.css">
 <script defer src="engine.js"></script><script defer src="covers.js"></script><script defer src="app.js"></script>
+<script defer src="room.js"></script>
 </head>
 <body>
 <svg width="0" height="0" class="symbols" aria-hidden="true"><defs>
@@ -39,21 +40,42 @@
       <button id="prev" aria-label="Previous cover" title="Previous cover"><svg><use href="#next"/></svg></button>
       <button id="pause" aria-label="Pause animation" title="Pause animation"><svg><use href="#stop"/></svg></button>
       <button id="forward" aria-label="Next cover" title="Next cover"><svg><use href="#next"/></svg></button>
-      <div class="samples" id="samples" aria-label="Pick an example"></div>
+      <div class="samples" id="samples" role="group" aria-label="Choose artwork"></div>
     </div>
-    <div id="palette" aria-label="Palette proportions. Select a swatch to copy its colour."></div>
+    <div id="palette" role="group" aria-label="Palette proportions. Select a swatch to copy its colour."></div>
   </div>
 </section>
 <section class="preview" aria-label="LED strip simulation">
   <div class="line"><h2><span id="dot"></span><span id="state">Live preview</span></h2>
-    <div class="modes" aria-label="Colour arrangement"><button data-look="balanced" aria-pressed="true">Balanced</button><button data-look="classic" aria-pressed="false">Classic</button></div>
+    <div class="modes" role="group" aria-label="Colour arrangement"><button data-look="balanced" aria-pressed="true">Balanced</button><button data-look="classic" aria-pressed="false">Classic</button></div>
   </div>
   <div class="lightbox"><div id="bloom" aria-hidden="true"></div><div id="strip" tabindex="0" role="slider" aria-label="Inspect a light zone" aria-valuenow="1" aria-valuemin="1" aria-valuemax="50"></div></div>
   <div class="caption ruler"><span>01</span><span id="zone">50 zones &nbsp; / &nbsp; 5 metres</span><span>50</span></div>
+  <div class="roomBar">
+    <button id="roomToggle" aria-expanded="false" aria-controls="roomView">
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m12 2 10 5.5v10L12 23 2 17.5v-10zM2 7.5 12 13l10-5.5M12 13v10"/></svg>
+      <span id="roomAction">3D Room</span>
+    </button>
+    <label hidden id="mountLabel">Layout <select id="mount">
+      <option value="high">Ceiling edge</option>
+      <option value="loop">Full ceiling</option>
+      <option value="bed">Floating bed</option>
+      <option value="desk">Desk outline</option>
+      <option value="low">Skirting board</option>
+    </select></label>
+  </div>
+  <div hidden id="roomView">
+    <p id="layoutNote" role="status"></p>
+    <div id="scene"></div>
+    <div class="roomControls" id="roomControls" hidden><button id="roomPlay">Play</button>
+      <label id="angleLabel">View angle <input id="angle" type="range" min="0" max="65" value="32"></label>
+    </div>
+    <p id="roomError" role="status" hidden></p>
+  </div>
   <div class="settings">
-    <label>Speed <output for="speed" id="rate"></output><input id="speed" type="range" min="20" max="200" step="5" value="100"></label>
-    <label>Blend <output for="blend" id="mix"></output><input id="blend" type="range" min="12" max="90" step="1" value="24"></label>
-    <label>Brightness <output for="brightness" id="level"></output><input id="brightness" type="range" min="5" max="100" step="1" value="100"></label>
+    <label for="speed">Speed <span id="rate" aria-hidden="true"></span><input id="speed" type="range" min="20" max="200" step="5" value="100"></label>
+    <label for="blend">Blend <span id="mix" aria-hidden="true"></span><input id="blend" type="range" min="12" max="90" step="1" value="24"></label>
+    <label for="brightness">Brightness <span id="level" aria-hidden="true"></span><input id="brightness" type="range" min="5" max="100" step="1" value="100"></label>
     <button id="default" title="Reset settings" aria-label="Reset settings"><svg><use href="#reset"/></svg></button>
   </div>
 </section>
@@ -63,8 +85,9 @@
 <div id="toast" role="status"></div>
 <dialog id="notes" aria-labelledby="how"><button id="close" aria-label="Close">×</button>
 <div class="caption">AlbumGlow / Browser edition</div><h2 id="how">From cover to light</h2>
-<p>Choose a sample or drop a JPG, PNG or WebP here. The app samples the artwork, groups similar colours and gives each shade a share of the strip. The percentages show the target mix. Select a swatch to copy its hex code.</p>
-<p>Fifty zones represent a five-metre strip. Slow waves change how much space each colour occupies in each zone. Balanced arranges shades to soften clashes. Classic uses the original order. Some covers look the same in both.</p>
-<p>Pause the animation and move over the strip to inspect a zone. Use the arrow keys while the strip has focus. Save a PNG of the current colours to keep the result.</p>
-<p>This silent simulation runs locally. It doesn’t access Spotify, a microphone or a physical light strip.</p></dialog>
+<p>Pick a cover or use your own JPG, PNG or WebP (up to 15 MB and 32 megapixels). AlbumGlow samples the centre square. Select a colour to copy its hex code.</p>
+<p><strong>Classic</strong> uses the extracted palette. <strong>Balanced</strong> can rearrange it and adjust the proportions. Try both with Afterlight.</p>
+<p>Pause and tap a zone to read its colour. With the strip focused, use the arrow keys to move. <strong>Save light strip</strong> exports all 50 zones as a PNG.</p>
+<p>Open <strong>3D Room</strong> to compare placements. Four layouts use 5 metres each. Full ceiling repeats the pattern around 18 metres.</p>
+<p>This silent preview keeps your image on this device. It works without Spotify, a microphone or a physical strip.</p></dialog>
 </body></html>

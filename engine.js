@@ -393,7 +393,9 @@
   }
 
   class Animator {
-    constructor(speed = 1, blend = .235) {
+    constructor(speed = 1, blend = .235, {morphRate = 1, smoothing = .62} = {}) {
+      this.morphRate = morphRate;
+      this.smoothing = smoothing;
       this.speed = speed;
       this.blend = blend;
       this.clock = 0;
@@ -410,13 +412,13 @@
       dt = Math.max(0, Math.min(dt, .65));
       this.clock += this.speed * dt;
       this.age += dt;
-      let next = render(palette, this.clock, this.blend);
+      let next = render(palette, this.clock * this.morphRate, this.blend);
       if (this.old && this.age < 1.05) {
         const u = smooth(this.age / 1.05);
         next = next.map((color, i) => mix(this.old[i], color, u));
       } else this.old = null;
       if (this.last) {
-        const f = 1 - Math.exp(-dt / (this.age < 1.5 ? .13 : .62));
+        const f = 1 - Math.exp(-dt / (this.age < 1.5 ? .13 : this.smoothing));
         next = next.map((color, i) => mix(this.last[i], color, f));
       }
       this.last = next;

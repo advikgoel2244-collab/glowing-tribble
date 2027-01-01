@@ -4,12 +4,14 @@ const ctx = $("cover").getContext("2d");
 const small = document.createElement("canvas");
 small.width=small.height=160;
 const sample = small.getContext("2d",{willReadFrequently:true});
-const animator = new Glow.Animator();
+// Fixed spatial patterns swell independently over roughly 6–14 seconds.
+const animator = new Glow.Animator(1, .24, {morphRate:3.5, smoothing:.34});
 const cards = sleeves.map((meta,i)=>({...meta,image:sleeve(i)}));
 const zones = [], halos=[];
 let cursor=0, look="balanced", colors=[], current=[], selected=0, inspecting=false;
 let paused=matchMedia("(prefers-reduced-motion: reduce)").matches;
-let fileToken=0, last=0, toastTimer;
+let palettePending=false;
+let fileToken=0, last=0, frameRequest=null, toastTimer;
 function message(t){
   clearTimeout(toastTimer); $("toast").textContent=t;
   toastTimer=setTimeout(()=>$("toast").textContent="",3300);
@@ -51,8 +53,11 @@ function refreshPalette(raw){
   document.body.style.setProperty("--halo",Glow.hex(colors[0][0]));
   document.body.style.setProperty("--accent",Glow.hex(accent.map(c=>.62*c+.38)));
   if(paused) redrawStill();
+  else palettePending=true;
 }
 function select(i){
+  // A cover picked while a large upload is decoding takes precedence.
+  fileToken++;
   cursor=(i+cards.length)%cards.length;
   const card=cards[cursor];
   ctx.drawImage(card.image,0,0);
@@ -76,36 +81,60 @@ function inspect(z){
   $("strip").setAttribute("aria-valuetext",value);
   $("zone").textContent=inspecting?value:"50 zones  /  5 metres";
 }
+// Keep zone positions fixed in both views. The engine morphs their colours.
 function draw(frame){
+  palettePending=false;
   const b=Number($("brightness").value)/100;
   current=frame.map((rgb,i)=>{
     const color=Glow.hex(rgb.map(c=>c*b)).toUpperCase();
     if(color!==current[i])zones[i].style.backgroundColor=halos[i].style.backgroundColor=color;
     return color;
   });
+  if(!$("roomView").hidden)window.dispatchEvent(new Event("stripchange"));
   if(inspecting)inspect(selected);
 }
 function redrawStill(){
   animator.last=animator.old=animator.palette=null;
   draw(animator.tick(colors,0));
 }
+function syncPlayback(){
+  last=0;
+  if(frameRequest!==null)cancelAnimationFrame(frameRequest);
+  frameRequest=paused || document.hidden ? null : requestAnimationFrame(tick);
+}
+document.addEventListener("visibilitychange",syncPlayback);
 function tick(now){
-  if(!paused&&!document.hidden)draw(animator.tick(colors,last?Math.min(.1,(now-last)/1000):0));
-  last=now;requestAnimationFrame(tick);
+  const dt=last?Math.min(.5,(now-last)/1000):0;
+  draw(animator.tick(colors,dt));
+  last=now;
+  frameRequest=requestAnimationFrame(tick);
 }
 function playback(){
+  syncPlayback();
   describe($("pause"),paused?"Resume animation":"Pause animation");
   $("pause").firstChild.firstChild.setAttribute("href",paused?"#play":"#stop");
   $("state").textContent=paused?"Paused":"Live preview";
+  $("roomPlay").textContent=paused?"Play":"Pause";
   $("dot").classList.toggle("paused",paused);
 }
-$("pause").onclick=()=>{paused=!paused;playback()};
+$("roomPlay").onclick=$("pause").onclick=()=>{
+  paused=!paused;
+  playback();
+  if(paused){
+    if(palettePending)redrawStill();
+    else draw(animator.last);
+  }
+};
 $("prev").onclick=()=>select(cursor-1);
 $("forward").onclick=()=>select(cursor+1);
 document.querySelectorAll("[data-look]").forEach(btn=>{
-  btn.onclick=()=>{look=btn.dataset.look;refreshPalette(cards[cursor].palette)};
+  btn.onclick=()=>{
+    if(look===btn.dataset.look)return;
+    look=btn.dataset.look;
+    refreshPalette(cards[cursor].palette);
+  };
 });
-function settings(){
+function settings(event){
   for(const id of ["speed","blend","brightness"]){
     const r=$(id);r.style.setProperty("--pos",100*(r.value-r.min)/(r.max-r.min)+"%");
   }
@@ -114,9 +143,16 @@ function settings(){
   $("rate").textContent=animator.speed.toFixed(2)+"×";
   $("mix").textContent=$("blend").value+"%";
   $("level").textContent=$("brightness").value+"%";
-  if(paused && colors.length)redrawStill();
+  $("speed").setAttribute("aria-valuetext",$("rate").textContent);
+  $("blend").setAttribute("aria-valuetext",$("mix").textContent);
+  $("brightness").setAttribute("aria-valuetext",$("level").textContent);
+  // Preserve the exact paused frame, including a fade between two covers.
+  if(paused && animator.last){
+    if(event?.target === $("blend"))redrawStill();
+    if(event?.target === $("brightness"))draw(animator.last);
+  }
 }
-document.querySelectorAll('input[type="range"]').forEach(e=>e.oninput=settings);
+document.querySelectorAll('.settings input[type="range"]').forEach(e=>e.oninput=settings);
 $("default").onclick=()=>{
   for(const id of ["speed","blend","brightness"])$(id).value=$(id).defaultValue;
   look="balanced";settings();refreshPalette(cards[cursor].palette);message("Settings reset");
@@ -153,7 +189,7 @@ async function openImage(file){
     const card={title:"Your artwork",artist:"Local image",note:"Your uploaded cover",image:canvas};
     if(cards.length===5)$("samples").lastChild.remove();
     cards[4]=card;thumbnail(card,4);select(4);
-  }catch{message("Couldn’t open that image. Try a different file.")}
+  }catch{if(token===fileToken)message("Couldn’t open that image. Try a different file.")}
   finally{bitmap?.close()}
 }
 $("file").onchange=e=>{openImage(e.target.files[0]);e.target.value=""};
@@ -166,4 +202,4 @@ $("export").onclick=()=>{
   current.forEach((color,i)=>{g.fillStyle=color;g.fillRect(36*i,0,36,360)});
   const a=document.createElement("a");a.href=canvas.toDataURL("image/png");a.download="albumglow-strip.png";a.click();
 };
-settings();select(0);playback();draw(animator.tick(colors,0));requestAnimationFrame(tick);
+settings();select(0);draw(animator.tick(colors,0));playback();
